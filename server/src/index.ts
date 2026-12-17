@@ -1,4 +1,5 @@
 import { networkInterfaces } from "node:os";
+import { configureNetwork } from "./net.js";
 import { buildApp } from "./app.js";
 import { ConfigError, loadConfig } from "./config.js";
 import { createPrismaClient } from "./db/prisma.js";
@@ -12,6 +13,8 @@ try {
 } catch {
   // no .env file
 }
+
+configureNetwork();
 
 async function main(): Promise<void> {
   let config;

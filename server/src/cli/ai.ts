@@ -11,12 +11,15 @@ import { AiRole } from "@jarvis/shared";
 import { createPrismaClient } from "../db/prisma.js";
 import { AdapterRegistry, adapterFactories, defaultCapabilities } from "../providers/index.js";
 import { ProviderError } from "../providers/types.js";
+import { configureNetwork } from "../net.js";
 
 try {
   process.loadEnvFile(".env");
 } catch {
   // no .env
 }
+
+configureNetwork();
 
 const [command, ...args] = process.argv.slice(2);
 const url = process.env["DATABASE_URL"];

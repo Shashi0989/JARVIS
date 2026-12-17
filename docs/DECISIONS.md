@@ -104,3 +104,19 @@ choices made while building and any change to the brief.
 - **Note:** on unpaid tiers Google may use prompts and responses to improve its products.
   Avoid sending private material through JARVIS until this is reviewed.
 - **Revisit:** when deciding whether to enable billing on the AI Studio project.
+
+## 2026-12-17: Prefer IPv4 for outgoing connections
+
+- **Decision:** the server calls `dns.setDefaultResultOrder("ipv4first")` at startup
+  (`server/src/net.ts`); `PREFER_IPV6=true` turns it off.
+- **Evidence:** on the PC's phone hotspot, Node's requests to Google over IPv6 hung for 90 s,
+  while IPv4 answered in about 3 s (`npm run diagnose:gemini`). This was the cause of the
+  "Gemini did not answer in time" errors.
+- **Alternatives:** fix the hotspot's IPv6, or disable IPv6 on the Windows adapter (affects every app).
+- **Revisit:** Milestone 5, when the server is hosted.
+
+## 2026-12-17: Gemini API version v1beta
+
+- **Decision:** the adapter calls `v1beta` (the SDK default is `v1`); `GEMINI_API_VERSION` overrides it.
+- **Reason:** `v1` returned HTTP 503 for JARVIS's requests from the PC while `v1beta` worked.
+  Some of that may also have been the IPv6 problem above; v1beta is the version AI Studio documents.

@@ -1,7 +1,9 @@
 // Diagnose slow or failing Gemini calls from this PC. Never prints the API key.
 //   node scripts/diagnose-gemini.mjs [model]
+//   node scripts/diagnose-gemini.mjs [model] --ipv6   (test without JARVIS's IPv4 preference)
 // Compares a plain Node fetch with the Google SDK that JARVIS uses, and times each step.
 import { readFileSync } from "node:fs";
+import { setDefaultResultOrder } from "node:dns";
 import { lookup } from "node:dns/promises";
 import { fileURLToPath } from "node:url";
 
@@ -12,8 +14,12 @@ const env = Object.fromEntries(
     .filter((line) => /^[A-Z_]+=/.test(line))
     .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1).trim()]),
 );
+const args = process.argv.slice(2);
+const useIpv6 = args.includes("--ipv6");
+// Same as the server (server/src/net.ts): prefer IPv4 unless asked not to.
+if (!useIpv6 && env.PREFER_IPV6 !== "true") setDefaultResultOrder("ipv4first");
 const key = env.GEMINI_API_KEY;
-const model = process.argv[2] || env.GEMINI_MODEL || "gemini-3.8-flash";
+const model = args.find((a) => !a.startsWith("--")) || env.GEMINI_MODEL || "gemini-3.8-flash";
 if (!key) {
   console.log("GEMINI_API_KEY is missing from server/.env");
   process.exit(1);
