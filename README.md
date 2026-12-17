@@ -5,6 +5,7 @@ step by step, on Windows 11 and PowerShell (no WSL, no Docker).
 
 - Current state: [docs/STATUS.md](docs/STATUS.md)
 - Why things are the way they are: [docs/DECISIONS.md](docs/DECISIONS.md)
+- Using JARVIS from the phone (Wi-Fi, hotspot, firewall): [docs/PHONE-ACCESS.md](docs/PHONE-ACCESS.md)
 
 ## Layout
 
