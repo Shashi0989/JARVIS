@@ -9,11 +9,12 @@ Labels: **planned** (not written), **implemented** (written, not yet run on Shas
 
 | Item | State | Notes |
 | --- | --- | --- |
-| PostgreSQL 18 installed as a Windows service | in progress | Step 1 of M0, walking through the installer |
-| `jarvis` database user and database | planned | Next step after the install is verified |
+| PostgreSQL 18 installed as a Windows service | tested | 18.7, service `postgresql-x64-18`, port 5432, `psql` on PATH. PostgreSQL 19 was removed first |
+| `jarvis` database user and database | tested | Role `jarvis` (LOGIN, CREATEDB) owns database `jarvis` |
+| Node.js 26.15.0, npm 11.21.3 | tested | Installed for the Administrator account on 2026-12-17 |
 | npm workspaces repo (apps/web, server, packages/shared) | implemented | Old ChatGPT scaffold removed |
 | Fastify server with `/health` that checks the database | implemented | Returns 200 when connected, 503 with the error otherwise, 2 s DB timeout |
-| Prisma schema: User, Conversation, Message | implemented | First migration `init` committed |
+| Prisma schema: User, Conversation, Message | tested | Migration `init` applied on the PC with `npm run db:deploy` |
 | Shared Zod schemas and enums (InputMode, MessageRole, TaskStatus) | implemented | A test checks they match the Prisma enums |
 | Vitest | implemented | Config, health, CORS, enum and database tests |
 | GitHub Actions CI (Windows runner) | implemented | Typecheck, build, tests, migrations, smoke test |
@@ -32,12 +33,16 @@ code works but does not count as tested here: unit tests, the database integrati
 
 ## Known issues
 
+- Fixed 2026-12-17: `npm test` on a fresh clone failed because the Prisma client had not been
+  generated yet; `npm test` now runs `prisma generate` first.
+- Fixed 2026-12-17: `smoke.ps1` failed in Windows PowerShell 5.1 because Prisma's stderr output
+  was treated as an error. CI now runs the smoke test in Windows PowerShell 5.1 too.
+
 - `npm audit` flagged `effect` (a dependency of the Prisma CLI) for a ReDoS advisory.
   Pinned to 3.22.6 with an npm override; remove the override when Prisma ships the fix.
 
 ## Next
 
-1. Finish the PostgreSQL 18 install and verify the service and `psql --version`.
-2. Create the `jarvis` role and database, fill in `server\.env`.
-3. Clone the repo, `npm install`, `npm run db:deploy`, `npm run smoke`.
-4. Open the web page from the Galaxy on home Wi-Fi.
+1. Pull the fixes, then `npm test` and `npm run smoke` pass on the PC.
+2. Open the web page from the Galaxy on home Wi-Fi.
+3. Merge PR 1, then start Milestone 1.

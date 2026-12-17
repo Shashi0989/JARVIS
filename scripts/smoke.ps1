@@ -20,6 +20,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Show npm/Prisma's UTF-8 output correctly in Windows PowerShell 5.1.
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $repo = Split-Path -Parent $PSScriptRoot
 $server = Join-Path $repo 'server'
 $failures = 0
@@ -73,7 +75,10 @@ try {
   # 5. Migrations applied
   Push-Location $server
   try {
-    $status = (& npx prisma migrate status 2>&1) -join "`n"
+    # Run through cmd so Prisma's stderr lines ("Loaded Prisma config...") are plain text.
+    # In Windows PowerShell 5.1, `2>&1` on a native command turns them into errors,
+    # which $ErrorActionPreference = 'Stop' then throws.
+    $status = (& cmd /c "npx prisma migrate status 2>&1") -join "`n"
     if ($LASTEXITCODE -eq 0 -and $status -match 'up to date') {
       Pass "database schema is up to date with committed migrations"
     } else {
