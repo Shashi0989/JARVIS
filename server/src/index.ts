@@ -33,6 +33,7 @@ async function main(): Promise<void> {
   let app: Awaited<ReturnType<typeof buildApp>>;
   const conversations = new ConversationService(prisma, adapters, {
     warn: (obj, msg) => app.log.warn(obj, msg),
+    info: (obj, msg) => app.log.info(obj, msg),
   });
   app = await buildApp({ config, probe: prismaProbe(prisma), conversations, prisma });
 

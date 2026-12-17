@@ -2,7 +2,7 @@ import type { ChatEvent, ConversationDetail, ConversationSummary, MessageDto } f
 import { resolveRole, streamWithFallback } from "../ai/roles.js";
 import type { PrismaClient } from "../db/prisma.js";
 import type { AdapterRegistry } from "../providers/index.js";
-import { ProviderError, type ChatTurn } from "../providers/types.js";
+import { ProviderError, type ChatTurn, type ChatUsage } from "../providers/types.js";
 import { ensureOwner } from "./owner.js";
 import { CONVERSATION_SYSTEM_PROMPT, HISTORY_LIMIT, titleFrom } from "./prompts.js";
 
@@ -36,6 +36,7 @@ export function toMessageDto(row: MessageRow): MessageDto {
 /** Minimal logger shape (Fastify's pino logger fits). */
 export interface Logger {
   warn(obj: object, msg: string): void;
+  info?(obj: object, msg: string): void;
 }
 
 const silent: Logger = { warn: () => {} };
@@ -116,12 +117,20 @@ export class ConversationService {
     let text = "";
     let providerId: string | null = null;
     let modelName: string | null = null;
+    // Timings for the server log: how long until the first words, and the whole reply.
+    const startedAt = performance.now();
+    let modelStartedAt = startedAt;
+    let firstTextMs: number | undefined;
+    let usage: ChatUsage = {};
     try {
       const candidates = await resolveRole(this.prisma, this.adapters, "CONVERSATION");
       for await (const event of streamWithFallback(candidates, {
         system: CONVERSATION_SYSTEM_PROMPT,
         messages,
         ...(input.signal ? { signal: input.signal } : {}),
+        onUsage: (reported) => {
+          usage = reported;
+        },
       })) {
         if (event.type === "fallback") {
           this.log.warn(
@@ -131,7 +140,10 @@ export class ConversationService {
         } else if (event.type === "model") {
           providerId = event.providerId;
           modelName = event.modelName;
+          modelStartedAt = performance.now();
+          usage = {};
         } else if (event.type === "delta") {
+          if (firstTextMs === undefined) firstTextMs = Math.round(performance.now() - modelStartedAt);
           text += event.text;
         }
         yield event;
@@ -161,6 +173,16 @@ export class ConversationService {
       return;
     }
 
+    this.log.info?.(
+      {
+        providerId,
+        model: modelName,
+        firstTextMs,
+        totalMs: Math.round(performance.now() - startedAt),
+        ...usage,
+      },
+      "AI reply finished",
+    );
     const assistant = await this.prisma.message.create({
       data: { conversationId, role: "ASSISTANT", inputMode: "TEXT", content: text, providerId, modelName },
     });

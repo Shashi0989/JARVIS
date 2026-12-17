@@ -117,6 +117,14 @@ export function createGeminiAdapter(env: NodeJS.ProcessEnv, client?: GeminiClien
           if (blocked) {
             throw new ProviderError("BLOCKED", `Gemini refused the request (${blocked})`, false);
           }
+          const usage = chunk.usageMetadata;
+          if (usage && request.onUsage) {
+            request.onUsage({
+              ...(usage.promptTokenCount !== undefined ? { inputTokens: usage.promptTokenCount } : {}),
+              ...(usage.candidatesTokenCount !== undefined ? { outputTokens: usage.candidatesTokenCount } : {}),
+              ...(usage.thoughtsTokenCount !== undefined ? { thinkingTokens: usage.thoughtsTokenCount } : {}),
+            });
+          }
           const text = chunk.text;
           if (text) {
             yield text;

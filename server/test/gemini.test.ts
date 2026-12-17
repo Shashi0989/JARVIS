@@ -56,6 +56,18 @@ describe("Gemini adapter", () => {
     }
   });
 
+  it("reports token usage, including thinking tokens", async () => {
+    const { client } = fakeClient([
+      { text: "hi" },
+      { usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 3, thoughtsTokenCount: 42 } } as any,
+    ]);
+    let usage: unknown;
+    await collect(
+      createGeminiAdapter({}, client).streamChat({ model: "m", messages: [], onUsage: (u) => (usage = u) }),
+    );
+    expect(usage).toEqual({ inputTokens: 10, outputTokens: 3, thinkingTokens: 42 });
+  });
+
   it("rejects an unknown thinking level with a clear message", () => {
     expect(() => geminiThinkingLevel({ GEMINI_THINKING_LEVEL: "fast" })).toThrow(/GEMINI_THINKING_LEVEL/);
   });

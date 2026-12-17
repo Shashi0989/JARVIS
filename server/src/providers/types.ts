@@ -17,6 +17,15 @@ export interface ChatRequest {
   messages: ChatTurn[];
   maxOutputTokens?: number;
   signal?: AbortSignal;
+  /** Called with token counts when the provider reports them (for the server log). */
+  onUsage?: (usage: ChatUsage) => void;
+}
+
+export interface ChatUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+  /** Hidden "thinking" tokens spent before the answer, where the model thinks. */
+  thinkingTokens?: number;
 }
 
 export interface ApiAdapter {
