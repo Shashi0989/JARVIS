@@ -1,4 +1,4 @@
-import { ApiError, GoogleGenAI, type Content } from "@google/genai";
+import { ApiError, GoogleGenAI, ThinkingLevel, type Content } from "@google/genai";
 import { ProviderError, type ApiAdapter, type ChatRequest } from "./types.js";
 
 /** Default capabilities for a Gemini model when it is first registered. Editable data afterwards. */
@@ -36,8 +36,31 @@ export function geminiClientOptions(env: NodeJS.ProcessEnv, apiKey: string) {
   };
 }
 
+const THINKING_LEVELS = {
+  minimal: ThinkingLevel.MINIMAL,
+  low: ThinkingLevel.LOW,
+  medium: ThinkingLevel.MEDIUM,
+  high: ThinkingLevel.HIGH,
+} as const;
+
+/**
+ * How much Gemini "thinks" before answering. Thinking was most of the 12-16 s reply time on
+ * gemini-3.8-flash (default "medium"), so JARVIS asks for "low" unless GEMINI_THINKING_LEVEL
+ * says otherwise. "model" sends nothing and leaves the model's own default.
+ * Levels per model: https://ai.google.dev/gemini-api/docs/thinking
+ */
+export function geminiThinkingLevel(env: NodeJS.ProcessEnv): ThinkingLevel | undefined {
+  const raw = env["GEMINI_THINKING_LEVEL"]?.trim().toLowerCase() || "low";
+  if (raw === "model") return undefined;
+  if (Object.hasOwn(THINKING_LEVELS, raw)) return THINKING_LEVELS[raw as keyof typeof THINKING_LEVELS];
+  throw new Error(
+    `GEMINI_THINKING_LEVEL must be one of ${[...Object.keys(THINKING_LEVELS), "model"].join(", ")} (got "${raw}")`,
+  );
+}
+
 export function createGeminiAdapter(env: NodeJS.ProcessEnv, client?: GeminiClient): ApiAdapter {
   const apiKey = env["GEMINI_API_KEY"]?.trim();
+  const thinkingLevel = geminiThinkingLevel(env);
   const sdk: GeminiClient | undefined =
     client ?? (apiKey ? new GoogleGenAI(geminiClientOptions(env, apiKey)) : undefined);
 
@@ -59,17 +82,31 @@ export function createGeminiAdapter(env: NodeJS.ProcessEnv, client?: GeminiClien
         parts: [{ text: turn.content }],
       }));
 
-      let stream;
-      try {
-        stream = await gemini.models.generateContentStream({
+      const start = (withThinking: boolean) =>
+        gemini.models.generateContentStream({
           model: request.model,
           contents,
           config: {
             ...(request.system ? { systemInstruction: request.system } : {}),
             ...(request.maxOutputTokens ? { maxOutputTokens: request.maxOutputTokens } : {}),
             ...(request.signal ? { abortSignal: request.signal } : {}),
+            ...(withThinking && thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
           },
         });
+
+      let stream;
+      try {
+        try {
+          stream = await start(true);
+        } catch (error) {
+          // A model that does not accept this level answers HTTP 400. Retry once with the
+          // model's default rather than failing the chat.
+          if (thinkingLevel && statusOf(error) === 400) {
+            stream = await start(false);
+          } else {
+            throw error;
+          }
+        }
       } catch (error) {
         throw toProviderError(error, request.model);
       }
@@ -138,6 +175,10 @@ export function toProviderError(error: unknown, model: string): ProviderError {
     });
   }
   return new ProviderError("UNKNOWN", "Gemini failed with an unexpected error.", true, { cause: error });
+}
+
+function statusOf(error: unknown): number | undefined {
+  return hasStatus(error) ? (error as { status: number }).status : undefined;
 }
 
 function hasStatus(error: unknown): boolean {

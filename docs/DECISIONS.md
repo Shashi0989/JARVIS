@@ -120,3 +120,8 @@ choices made while building and any change to the brief.
 - **Decision:** the adapter calls `v1beta` (the SDK default is `v1`); `GEMINI_API_VERSION` overrides it.
 - **Reason:** `v1` returned HTTP 503 for JARVIS's requests from the PC while `v1beta` worked.
   Some of that may also have been the IPv6 problem above; v1beta is the version AI Studio documents.
+
+## 2026-12-18: Gemini thinking level defaults to low
+- **Context:** replies took 12-16 s on gemini-3.8-flash, mostly "thinking" (about 500 hidden tokens for a three-word answer); the model's default level is medium.
+- **Decision:** the adapter sends `thinkingConfig.thinkingLevel = "low"`; `GEMINI_THINKING_LEVEL` in `server/.env` changes it (minimal, low, medium, high, or `model` to send nothing). If a model rejects the level with HTTP 400, the adapter retries once without it.
+- **Trade-off:** less thinking can weaken answers to hard questions. A per-role or per-message setting can come later.

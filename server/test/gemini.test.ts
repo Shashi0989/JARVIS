@@ -1,6 +1,6 @@
 import { ApiError, GoogleGenAI } from "@google/genai";
 import { describe, expect, it, vi } from "vitest";
-import { createGeminiAdapter, geminiClientOptions, toProviderError, type GeminiClient } from "../src/providers/gemini.js";
+import { createGeminiAdapter, geminiClientOptions, geminiThinkingLevel, toProviderError, type GeminiClient } from "../src/providers/gemini.js";
 import { ProviderError } from "../src/providers/types.js";
 
 // The Gemini API is mocked: no network, no key needed.
@@ -41,6 +41,40 @@ describe("Gemini adapter", () => {
     expect(args.model).toBe("test-model");
     expect(args.contents.map((c: any) => c.role)).toEqual(["user", "model", "user"]);
     expect(args.config.systemInstruction).toBe("be brief");
+  });
+
+  it("asks for low thinking by default, and honours GEMINI_THINKING_LEVEL", async () => {
+    for (const [env, expected] of [
+      [{}, { thinkingLevel: "LOW" }],
+      [{ GEMINI_THINKING_LEVEL: "High" }, { thinkingLevel: "HIGH" }],
+      [{ GEMINI_THINKING_LEVEL: "model" }, undefined],
+    ] as const) {
+      const { client, generateContentStream } = fakeClient([{ text: "ok" }]);
+      await collect(createGeminiAdapter(env, client).streamChat({ model: "m", messages: [] }));
+      const args = (generateContentStream.mock.calls[0] as unknown[])[0] as any;
+      expect(args.config.thinkingConfig).toEqual(expected);
+    }
+  });
+
+  it("rejects an unknown thinking level with a clear message", () => {
+    expect(() => geminiThinkingLevel({ GEMINI_THINKING_LEVEL: "fast" })).toThrow(/GEMINI_THINKING_LEVEL/);
+  });
+
+  it("retries once without a thinking level when the model rejects it with HTTP 400", async () => {
+    const generateContentStream = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError({ message: "thinking level not supported", status: 400 }))
+      .mockImplementationOnce(async () =>
+        (async function* () {
+          yield { text: "fine" };
+        })(),
+      );
+    const client = { models: { generateContentStream, get: vi.fn() } } as unknown as GeminiClient;
+    const parts = await collect(createGeminiAdapter({}, client).streamChat({ model: "m", messages: [] }));
+    expect(parts).toEqual(["fine"]);
+    expect(generateContentStream).toHaveBeenCalledTimes(2);
+    const second = (generateContentStream.mock.calls[1] as unknown[])[0] as any;
+    expect(second.config.thinkingConfig).toBeUndefined();
   });
 
   it("reports a missing key as AUTH without calling the API", async () => {
