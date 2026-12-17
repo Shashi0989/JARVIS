@@ -37,6 +37,10 @@ npm run smoke                                 # build, start, check /health
 
 ## Everyday commands
 
+Easiest: double-click `scripts\start-jarvis.cmd`. It opens the server and the web app in two windows and prints the address for the phone.
+
+Every command below runs from the repo folder (`cd "$env:USERPROFILE\dev\jarvis"` first).
+
 | Command | What it does |
 | --- | --- |
 | `npm run dev:server` | Start the API with reload on http://0.0.0.0:3000 |
