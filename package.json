@@ -21,7 +21,8 @@
     "db:generate": "npm run db:generate -w @jarvis/server",
     "db:migrate": "npm run db:migrate -w @jarvis/server",
     "db:deploy": "npm run db:deploy -w @jarvis/server",
-    "smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke.ps1"
+    "smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke.ps1",
+    "ai": "npm run ai -w @jarvis/server --"
   },
   "devDependencies": {
     "@types/node": "26.6.12",

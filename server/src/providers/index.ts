@@ -1,3 +1,4 @@
+import type { Capability } from "@jarvis/shared";
 import type { PrismaClient } from "../db/prisma.js";
 import { createGeminiAdapter, GEMINI_DEFAULT_CAPABILITIES } from "./gemini.js";
 import { createMockAdapter } from "./mock.js";
@@ -7,6 +8,12 @@ import type { AdapterFactory, ApiAdapter } from "./types.js";
 export const adapterFactories: Record<string, AdapterFactory> = {
   gemini: (env) => createGeminiAdapter(env),
   mock: () => createMockAdapter(),
+};
+
+/** Capabilities a newly registered model starts with, per adapter. Editable data afterwards. */
+export const defaultCapabilities: Record<string, readonly Capability[]> = {
+  gemini: GEMINI_DEFAULT_CAPABILITIES,
+  mock: ["TEXT", "STREAMING"],
 };
 
 /** Lazily builds and caches adapters by name. */

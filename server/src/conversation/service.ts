@@ -33,10 +33,18 @@ export function toMessageDto(row: MessageRow): MessageDto {
   return { ...row, createdAt: row.createdAt.toISOString() };
 }
 
+/** Minimal logger shape (Fastify's pino logger fits). */
+export interface Logger {
+  warn(obj: object, msg: string): void;
+}
+
+const silent: Logger = { warn: () => {} };
+
 export class ConversationService {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly adapters: AdapterRegistry,
+    private readonly log: Logger = silent,
   ) {}
 
   async list(): Promise<ConversationSummary[]> {
@@ -115,7 +123,12 @@ export class ConversationService {
         messages,
         ...(input.signal ? { signal: input.signal } : {}),
       })) {
-        if (event.type === "model") {
+        if (event.type === "fallback") {
+          this.log.warn(
+            { providerId: event.fromProviderId, model: event.fromModelName, reason: event.reason },
+            "AI model failed, falling back to the next one",
+          );
+        } else if (event.type === "model") {
           providerId = event.providerId;
           modelName = event.modelName;
         } else if (event.type === "delta") {
@@ -126,6 +139,10 @@ export class ConversationService {
     } catch (error) {
       const providerError =
         error instanceof ProviderError ? error : new ProviderError("UNKNOWN", "Unexpected error", false, { cause: error });
+      this.log.warn(
+        { code: providerError.code, providerId, model: modelName, cause: describeCause(providerError.cause) },
+        `AI reply failed: ${providerError.message}`,
+      );
       const saved =
         text.length > 0
           ? await this.prisma.message.create({
@@ -150,4 +167,13 @@ export class ConversationService {
     await this.prisma.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
     yield { type: "done", assistantMessageId: assistant.id };
   }
+}
+
+/** The underlying error, shortened, for the server log. Provider errors do not contain keys. */
+function describeCause(cause: unknown): string | undefined {
+  if (!cause) return undefined;
+  const status = (cause as { status?: unknown }).status;
+  const message = cause instanceof Error ? cause.message : String(cause);
+  const text = `${typeof status === "number" ? `HTTP ${status}: ` : ""}${message}`;
+  return text.replace(/AIza[0-9A-Za-z_-]{10,}/g, "[key]").slice(0, 500);
 }

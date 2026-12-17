@@ -13,7 +13,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:status": "prisma migrate status"
+    "db:status": "prisma migrate status",
+    "ai": "tsx src/cli/ai.ts"
   },
   "dependencies": {
     "@fastify/cors": "11.4.3",

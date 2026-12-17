@@ -47,6 +47,9 @@ npm run smoke                                 # build, start, check /health
 | `npm run db:migrate` | Create a new migration after editing `server/prisma/schema.prisma` |
 | `npm run db:deploy` | Apply committed migrations |
 | `npm run smoke` | End-to-end smoke test |
+| `npm run ai -- list` | Show which AI model fills each role, in fallback order |
+| `npm run ai -- add CONVERSATION gemini <model>` | Add a model to a role as a fallback (checks it exists first) |
+| `npm run ai -- remove CONVERSATION <model>` | Remove a model from a role |
 
 Secrets live only in `server\.env`, which Git ignores. Never put keys in `apps/web`.
 

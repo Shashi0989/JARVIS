@@ -27,8 +27,11 @@ async function main(): Promise<void> {
 
   const prisma = createPrismaClient(config.databaseUrl);
   const adapters = new AdapterRegistry(process.env);
-  const conversations = new ConversationService(prisma, adapters);
-  const app = await buildApp({ config, probe: prismaProbe(prisma), conversations, prisma });
+  let app: Awaited<ReturnType<typeof buildApp>>;
+  const conversations = new ConversationService(prisma, adapters, {
+    warn: (obj, msg) => app.log.warn(obj, msg),
+  });
+  app = await buildApp({ config, probe: prismaProbe(prisma), conversations, prisma });
 
   try {
     const registered = await ensureDefaultRegistry(prisma, process.env);
