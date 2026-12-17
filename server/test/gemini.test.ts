@@ -1,6 +1,6 @@
-import { ApiError } from "@google/genai";
+import { ApiError, GoogleGenAI } from "@google/genai";
 import { describe, expect, it, vi } from "vitest";
-import { createGeminiAdapter, toProviderError, type GeminiClient } from "../src/providers/gemini.js";
+import { createGeminiAdapter, geminiClientOptions, toProviderError, type GeminiClient } from "../src/providers/gemini.js";
 import { ProviderError } from "../src/providers/types.js";
 
 // The Gemini API is mocked: no network, no key needed.
@@ -93,5 +93,37 @@ describe("Gemini error mapping", () => {
   it("never puts the API key in the message", () => {
     const mapped = toProviderError(new ApiError({ status: 400, message: "API key not valid: AIzaSECRET" }), "m");
     expect(mapped.message).not.toContain("AIza");
+  });
+});
+
+describe("Gemini API version", () => {
+  // Captures the real SDK's request without touching the network.
+  async function requestedUrl(env: NodeJS.ProcessEnv): Promise<string> {
+    let url = "";
+    const options = geminiClientOptions(env, "test-key");
+    const sdk = new GoogleGenAI({
+      ...options,
+      httpOptions: {
+        ...options.httpOptions,
+        fetch: async (input: string | URL | Request) => {
+          url = String(input);
+          return new Response('data: {"candidates":[{"content":{"parts":[{"text":"hi"}],"role":"model"}}]}\n\n', {
+            status: 200,
+            headers: { "content-type": "text/event-stream" },
+          });
+        },
+      } as never,
+    });
+    const adapter = createGeminiAdapter({}, sdk);
+    await collect(adapter.streamChat({ model: "m", messages: [{ role: "user", content: "hi" }] }));
+    return url;
+  }
+
+  it("calls v1beta by default", async () => {
+    expect(await requestedUrl({})).toContain("/v1beta/models/m:streamGenerateContent");
+  });
+
+  it("can be overridden with GEMINI_API_VERSION", async () => {
+    expect(await requestedUrl({ GEMINI_API_VERSION: "v1" })).toContain("/v1/models/m:");
   });
 });

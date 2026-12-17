@@ -21,10 +21,25 @@ export interface GeminiClient {
 
 const REQUEST_TIMEOUT_MS = 60_000;
 
+/**
+ * SDK options. SDK 3.x defaults to the `v1` API. On 2026-12-17 JARVIS's requests through
+ * it got HTTP 503 for both Gemini 3.x models tried, while the same calls to `v1beta` (the
+ * version AI Studio documents) worked. Use v1beta unless GEMINI_API_VERSION says otherwise.
+ */
+export function geminiClientOptions(env: NodeJS.ProcessEnv, apiKey: string) {
+  return {
+    apiKey,
+    httpOptions: {
+      timeout: REQUEST_TIMEOUT_MS,
+      apiVersion: env["GEMINI_API_VERSION"]?.trim() || "v1beta",
+    },
+  };
+}
+
 export function createGeminiAdapter(env: NodeJS.ProcessEnv, client?: GeminiClient): ApiAdapter {
   const apiKey = env["GEMINI_API_KEY"]?.trim();
   const sdk: GeminiClient | undefined =
-    client ?? (apiKey ? new GoogleGenAI({ apiKey, httpOptions: { timeout: REQUEST_TIMEOUT_MS } }) : undefined);
+    client ?? (apiKey ? new GoogleGenAI(geminiClientOptions(env, apiKey)) : undefined);
 
   function requireClient(): GeminiClient {
     if (!sdk) {
