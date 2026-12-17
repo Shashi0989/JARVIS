@@ -24,11 +24,9 @@ Milestone 0 does not need the phone. Phone testing starts in Milestone 1.
 This prints something like `10.177.143.1`. The phone uses that address.
 
 **The address can change** when the hotspot or router restarts. If the phone stops connecting,
-run the command again and update `CORS_ORIGINS` in `server\.env`, for example:
-
-```
-CORS_ORIGINS=http://localhost:5173,http://10.177.143.1:5173
-```
+run the command again and open the new address on the phone. Nothing in `server\.env` needs to
+change: the phone only talks to the web app on port 5173, which forwards `/api` calls to the
+server on the same PC (Milestone 1).
 
 ## Let the phone through Windows Firewall
 
@@ -46,11 +44,13 @@ Set-NetConnectionProfile -Name "<the Name shown above>" -NetworkCategory Private
 
 If Windows asks whether Node.js may use the network, allow **Private networks** only.
 
-## Quick test from the phone
+## Use JARVIS from the phone
 
-1. On the PC: `npm run dev:server`
-2. On the Galaxy, in Chrome: `http://<PC address>:3000/health`
-3. Text containing `"connected":true` means the phone reaches JARVIS and the database.
-4. Stop the server on the PC with Ctrl+C.
+1. On the PC, in two PowerShell windows (both in the repo folder):
+   - `npm run dev:server`
+   - `npm run dev:web`
+2. On the Galaxy, in Chrome: `http://<PC address>:5173`
+3. The dot next to "JARVIS" is green when the server and database are reachable.
+4. Stop both on the PC with Ctrl+C.
 
-For the web app: run `npm run dev:web` as well, then open `http://<PC address>:5173` on the phone.
+Quick check of the server alone: `http://<PC address>:5173/health` should show `"connected":true`.

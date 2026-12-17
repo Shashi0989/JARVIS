@@ -24,6 +24,29 @@ enum MessageRole {
   SYSTEM
 }
 
+enum AiRole {
+  CONVERSATION
+  ROUTER
+  PLANNER
+  SUMMARISER
+  EMBEDDER
+}
+
+enum Capability {
+  TEXT
+  STREAMING
+  TOOL_CALLING
+  JSON_OUTPUT
+  VISION
+  AUDIO
+  WEB_GROUNDING
+}
+
+enum AdapterKind {
+  API
+  HANDOFF
+}
+
 /// One identity. Google sign-in arrives in Milestone 5.
 model User {
   id            String         @id @default(uuid()) @db.Uuid
@@ -55,7 +78,56 @@ model Message {
   role           MessageRole
   inputMode      InputMode
   content        String
+  /// Which provider and model wrote an assistant message (null for user messages).
+  providerId     String?
+  modelName      String?
+  /// Set when the reply failed; content then holds whatever arrived before the failure.
+  error          String?
   createdAt      DateTime     @default(now()) @db.Timestamptz(3)
 
   @@index([conversationId, createdAt])
+}
+
+/// An AI provider JARVIS can use. `adapter` names the adapter file in server/src/providers.
+/// Configuration is data: providers, models and role assignments are edited, not coded.
+model Provider {
+  id          String      @id
+  displayName String
+  adapter     String
+  kind        AdapterKind
+  enabled     Boolean     @default(true)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(3)
+  models      AiModel[]
+}
+
+/// One model of a provider, with what it can do and its limits (capability registry).
+model AiModel {
+  id                String           @id @default(uuid()) @db.Uuid
+  providerId        String
+  provider          Provider         @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  /// The provider's own model name, e.g. what its API expects.
+  name              String
+  capabilities      Capability[]
+  contextTokens     Int?
+  requestsPerMinute Int?
+  requestsPerDay    Int?
+  enabled           Boolean          @default(true)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(3)
+  roleAssignments   RoleAssignment[]
+
+  @@unique([providerId, name])
+}
+
+/// Which model fills a role. Lower position is tried first; the rest are fallbacks.
+model RoleAssignment {
+  role      AiRole
+  position  Int
+  modelId   String   @db.Uuid
+  model     AiModel  @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([role, position])
+  @@unique([role, modelId])
 }

@@ -1,0 +1,130 @@
+import { ApiError, GoogleGenAI, type Content } from "@google/genai";
+import { ProviderError, type ApiAdapter, type ChatRequest } from "./types.js";
+
+/** Default capabilities for a Gemini model when it is first registered. Editable data afterwards. */
+export const GEMINI_DEFAULT_CAPABILITIES = [
+  "TEXT",
+  "STREAMING",
+  "JSON_OUTPUT",
+  "TOOL_CALLING",
+  "VISION",
+  "WEB_GROUNDING",
+] as const;
+
+/** The parts of the SDK client this adapter uses, so tests can pass a fake. */
+export interface GeminiClient {
+  models: {
+    generateContentStream: GoogleGenAI["models"]["generateContentStream"];
+    get: GoogleGenAI["models"]["get"];
+  };
+}
+
+const REQUEST_TIMEOUT_MS = 60_000;
+
+export function createGeminiAdapter(env: NodeJS.ProcessEnv, client?: GeminiClient): ApiAdapter {
+  const apiKey = env["GEMINI_API_KEY"]?.trim();
+  const sdk: GeminiClient | undefined =
+    client ?? (apiKey ? new GoogleGenAI({ apiKey, httpOptions: { timeout: REQUEST_TIMEOUT_MS } }) : undefined);
+
+  function requireClient(): GeminiClient {
+    if (!sdk) {
+      throw new ProviderError("AUTH", "GEMINI_API_KEY is not set in server/.env", true);
+    }
+    return sdk;
+  }
+
+  return {
+    adapter: "gemini",
+    kind: "API",
+
+    async *streamChat(request: ChatRequest): AsyncIterable<string> {
+      const gemini = requireClient();
+      const contents: Content[] = request.messages.map((turn) => ({
+        role: turn.role === "assistant" ? "model" : "user",
+        parts: [{ text: turn.content }],
+      }));
+
+      let stream;
+      try {
+        stream = await gemini.models.generateContentStream({
+          model: request.model,
+          contents,
+          config: {
+            ...(request.system ? { systemInstruction: request.system } : {}),
+            ...(request.maxOutputTokens ? { maxOutputTokens: request.maxOutputTokens } : {}),
+            ...(request.signal ? { abortSignal: request.signal } : {}),
+          },
+        });
+      } catch (error) {
+        throw toProviderError(error, request.model);
+      }
+
+      try {
+        for await (const chunk of stream) {
+          const blocked = chunk.promptFeedback?.blockReason;
+          if (blocked) {
+            throw new ProviderError("BLOCKED", `Gemini refused the request (${blocked})`, false);
+          }
+          const text = chunk.text;
+          if (text) {
+            yield text;
+          }
+        }
+      } catch (error) {
+        throw toProviderError(error, request.model);
+      }
+    },
+
+    async checkModel(model: string, signal?: AbortSignal): Promise<void> {
+      const gemini = requireClient();
+      try {
+        await gemini.models.get({ model, ...(signal ? { config: { abortSignal: signal } } : {}) });
+      } catch (error) {
+        throw toProviderError(error, model);
+      }
+    },
+  };
+}
+
+/** Translate SDK and network errors into neutral ProviderErrors. */
+export function toProviderError(error: unknown, model: string): ProviderError {
+  if (error instanceof ProviderError) return error;
+
+  if (error instanceof ApiError || hasStatus(error)) {
+    const status = (error as { status: number }).status;
+    const message = (error as Error).message ?? "";
+    if (status === 401 || status === 403 || /api key/i.test(message)) {
+      return new ProviderError("AUTH", "Gemini rejected the API key. Check GEMINI_API_KEY in server/.env.", true, {
+        cause: error,
+      });
+    }
+    if (status === 404) {
+      return new ProviderError("MODEL_NOT_FOUND", `Gemini has no model named "${model}".`, true, { cause: error });
+    }
+    if (status === 429) {
+      return new ProviderError("RATE_LIMIT", "Gemini's rate limit or daily quota was reached.", true, { cause: error });
+    }
+    if (status >= 500) {
+      return new ProviderError("UNAVAILABLE", `Gemini is unavailable right now (HTTP ${status}).`, true, {
+        cause: error,
+      });
+    }
+    return new ProviderError("BAD_REQUEST", `Gemini could not process the request (HTTP ${status}).`, false, {
+      cause: error,
+    });
+  }
+
+  if (error instanceof Error && (error.name === "AbortError" || /timed? ?out/i.test(error.message))) {
+    return new ProviderError("TIMEOUT", "Gemini did not answer in time.", true, { cause: error });
+  }
+  if (error instanceof TypeError || (error instanceof Error && /fetch failed|ENOTFOUND|ECONN/i.test(error.message))) {
+    return new ProviderError("UNAVAILABLE", "Could not reach Gemini. Check the internet connection.", true, {
+      cause: error,
+    });
+  }
+  return new ProviderError("UNKNOWN", "Gemini failed with an unexpected error.", true, { cause: error });
+}
+
+function hasStatus(error: unknown): boolean {
+  return typeof error === "object" && error !== null && typeof (error as { status?: unknown }).status === "number";
+}

@@ -56,3 +56,51 @@ choices made while building and any change to the brief.
 - **Decision:** use `process.loadEnvFile()` instead of the `dotenv` package.
 - **Reason:** one fewer dependency; built into Node 26.
 - **Revisit:** never, unless `.env` features beyond `KEY=value` are needed.
+
+## 2026-12-17: Official Google Gen AI SDK for the Gemini adapter
+
+- **Decision:** `@google/genai` 3.11.1, imported only by `server/src/providers/gemini.ts`.
+- **Alternatives:** raw `fetch` to the REST API with our own SSE parsing (no dependency).
+- **Reason:** official, documented, tracks API changes; the adapter boundary keeps it contained,
+  so dropping it later touches one file.
+- **Revisit:** if the SDK becomes heavy or breaks on Node upgrades.
+
+## 2026-12-17: Model registry and role assignments live in the database
+
+- **Decision:** tables `Provider`, `AiModel` (capabilities, limits) and `RoleAssignment`
+  (role, position, model). `GEMINI_MODEL` in `server/.env` is read once, on first start, to
+  register Gemini for the CONVERSATION role; after that the database is the source of truth.
+- **Reason:** the brief: configuration is data, not code; changing a role's model needs no redeploy.
+- **Revisit:** M2 adds editing in Settings; M4 uses the registry for routing.
+
+## 2026-12-17: Fallback only before the first token
+
+- **Decision:** if a role's model fails with a retryable error before producing text, the next
+  model takes over and the switch is shown. Once text has streamed, a failure ends the reply with
+  an error and the partial text is saved with that error.
+- **Reason:** switching mid-answer would splice two different answers together.
+
+## 2026-12-17: One local owner user until sign-in
+
+- **Decision:** every conversation belongs to a fixed local owner user until Milestone 5.
+- **Reason:** no authentication yet; the server refuses production mode, so this never faces the internet.
+- **Revisit:** Milestone 5 (Google sign-in, per-user isolation).
+
+## 2026-12-17: The web dev server proxies `/api` to the backend
+
+- **Decision:** Vite forwards `/api` and `/health` to `localhost:3000`; the web app calls its own origin.
+- **Alternatives:** the phone calls port 3000 directly with the PC's address in `CORS_ORIGINS`.
+- **Reason:** the hotspot changes the PC's address; with the proxy nothing needs editing, and no CORS.
+- **Revisit:** Milestone 5, when the server and PWA are hosted.
+
+## 2026-12-17: Integration tests use a separate `<name>_test` database
+
+- **Decision:** tests create and migrate `jarvis_test` and empty it between tests.
+- **Reason:** tests must never touch real conversations or the model configuration.
+
+## 2026-12-17: Gemini free tier and privacy
+
+- **Decision:** start on the free tier of the Gemini API.
+- **Note:** on unpaid tiers Google may use prompts and responses to improve its products.
+  Avoid sending private material through JARVIS until this is reviewed.
+- **Revisit:** when deciding whether to enable billing on the AI Studio project.
