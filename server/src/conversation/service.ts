@@ -134,9 +134,18 @@ export class ConversationService {
       })) {
         if (event.type === "fallback") {
           this.log.warn(
-            { providerId: event.fromProviderId, model: event.fromModelName, reason: event.reason },
+            {
+              providerId: event.fromProviderId,
+              model: event.fromModelName,
+              reason: event.reason,
+              cause: describeCause(event.error?.cause),
+            },
             "AI model failed, falling back to the next one",
           );
+          // The provider's own error stays in the server log; the browser gets the neutral reason.
+          const { error: _error, ...forClient } = event;
+          yield forClient;
+          continue;
         } else if (event.type === "model") {
           providerId = event.providerId;
           modelName = event.modelName;

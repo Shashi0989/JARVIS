@@ -28,7 +28,7 @@ export async function resolveRole(prisma: PrismaClient, adapters: AdapterRegistr
 
 export type RoleStreamEvent =
   | { type: "model"; providerId: string; modelName: string }
-  | { type: "fallback"; fromProviderId: string; fromModelName: string; reason: string }
+  | { type: "fallback"; fromProviderId: string; fromModelName: string; reason: string; error?: ProviderError }
   | { type: "delta"; text: string };
 
 /**
@@ -53,6 +53,7 @@ export async function* streamWithFallback(
         fromProviderId: previous.providerId,
         fromModelName: previous.modelName,
         reason: lastError.message,
+        error: lastError,
       };
     }
     yield { type: "model", providerId: candidate.providerId, modelName: candidate.modelName };
