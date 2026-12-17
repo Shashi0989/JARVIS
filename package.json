@@ -1,0 +1,39 @@
+{
+  "name": "jarvis",
+  "version": "0.0.0",
+  "private": true,
+  "description": "JARVIS: a personal voice and text assistant",
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "server",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "build": "npm run build -w @jarvis/shared && npm run build -w @jarvis/server && npm run build -w @jarvis/web",
+    "typecheck": "npm run build -w @jarvis/shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run build -w @jarvis/shared && vitest run",
+    "dev:server": "npm run dev -w @jarvis/server",
+    "dev:web": "npm run dev -w @jarvis/web",
+    "db:generate": "npm run db:generate -w @jarvis/server",
+    "db:migrate": "npm run db:migrate -w @jarvis/server",
+    "db:deploy": "npm run db:deploy -w @jarvis/server",
+    "smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke.ps1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  },
+  "allowScripts": {
+    "prisma@7.10.1": true,
+    "@prisma/engines@7.10.1": true,
+    "esbuild@0.28.2": true
+  }
+}

@@ -1,0 +1,61 @@
+// JARVIS database schema. Grow it one milestone at a time.
+// Enum values must match packages/shared/src/enums.ts (checked by a test).
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum InputMode {
+  TEXT
+  VOICE
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+/// One identity. Google sign-in arrives in Milestone 5.
+model User {
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String?        @unique
+  displayName   String?
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  conversations Conversation[]
+}
+
+/// One thread holding both voice and text turns.
+model Conversation {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String?
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  messages  Message[]
+
+  @@index([userId, updatedAt])
+}
+
+/// A single turn, tagged with how it was entered.
+model Message {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           MessageRole
+  inputMode      InputMode
+  content        String
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@index([conversationId, createdAt])
+}
