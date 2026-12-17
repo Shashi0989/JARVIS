@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    # Windows, like the development PC. No Docker anywhere.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      # The runner ships PostgreSQL 17 (user postgres, password root). PostgreSQL 18 is
+      # verified on the development PC; see docs/DECISIONS.md.
+      PGUSER: postgres
+      PGPASSWORD: root
+      DATABASE_URL: postgresql://jarvis:ci_only_password@localhost:5432/jarvis
+      CORS_ORIGINS: http://localhost:5173
+      LOG_LEVEL: warn
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # Straight after a clean install, like a fresh clone on the PC: npm test must
+      # generate everything it needs by itself.
+      - name: Unit tests (no database, fresh clone)
+        run: |
+          $env:DATABASE_URL = ''
+          npm test
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Start PostgreSQL
+        run: |
+          Set-Service -Name postgresql-x64-17 -StartupType Manual
+          Start-Service -Name postgresql-x64-17
+          & "$env:PGBIN\psql.exe" -v ON_ERROR_STOP=1 -c "CREATE ROLE jarvis LOGIN CREATEDB PASSWORD 'ci_only_password';" -c "CREATE DATABASE jarvis OWNER jarvis;"
+
+      - name: Apply committed migrations
+        run: npm run db:deploy
+
+      - name: Schema matches migrations
+        working-directory: server
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+
+      - name: Tests with database
+        run: npx vitest run
+
+      # Windows PowerShell 5.1, the default shell on the PC, not pwsh 7.
+      - name: Smoke test (Windows PowerShell 5.1)
+        shell: powershell
+        run: .\scripts\smoke.ps1 -SkipBuild

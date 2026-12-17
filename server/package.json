@@ -1,0 +1,32 @@
+{
+  "name": "@jarvis/server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "JARVIS backend: Fastify + TypeScript + Prisma",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "npm run db:generate && tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "npm run db:generate && tsc -p tsconfig.json --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:status": "prisma migrate status"
+  },
+  "dependencies": {
+    "@fastify/cors": "11.4.3",
+    "@jarvis/shared": "0.0.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "fastify": "5.12.10",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "prisma": "7.10.1",
+    "tsx": "4.23.16"
+  }
+}

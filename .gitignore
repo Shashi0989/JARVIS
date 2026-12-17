@@ -1,0 +1,19 @@
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+
+# Secrets: only the example files are committed
+.env
+.env.*
+!.env.example
+
+# Prisma client is generated from the schema; migrations ARE committed
+server/src/generated/
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.log
