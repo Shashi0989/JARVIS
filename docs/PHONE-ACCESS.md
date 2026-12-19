@@ -8,8 +8,8 @@ with HTTPS, and the phone works on mobile data from anywhere.
 
 | Setup | Works? |
 | --- | --- |
-| PC and phone on the same home Wi-Fi | Yes |
-| PC connected to the phone's hotspot | Yes (current setup) |
+| PC and phone on the same home Wi-Fi | Yes (current setup, since 2026-12-19) |
+| PC connected to the phone's hotspot | Yes (used until 2026-12-18) |
 | Phone on mobile data, PC at home | No, not until Milestone 5 |
 | PC and phone on different Wi-Fi networks | No |
 
@@ -21,7 +21,8 @@ Milestone 0 does not need the phone. Phone testing starts in Milestone 1.
 (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway).IPv4Address.IPAddress
 ```
 
-This prints something like `10.177.143.1`. The phone uses that address.
+This prints something like `192.168.1.23` (on the hotspot it was `10.177.143.1`). The phone uses
+that address. The server also prints it at start-up: "reachable on the LAN at http://...".
 
 **The address can change** when the hotspot or router restarts. If the phone stops connecting,
 run the command again and open the new address on the phone. Nothing in `server\.env` needs to
@@ -30,7 +31,8 @@ server on the same PC (Milestone 1).
 
 ## Let the phone through Windows Firewall
 
-Windows blocks incoming connections on networks it marks **Public**. Check the category:
+Windows blocks incoming connections on networks it marks **Public**, and it asks again for every
+new network, so check this after switching Wi-Fi:
 
 ```powershell
 Get-NetConnectionProfile | Select-Object Name, NetworkCategory
