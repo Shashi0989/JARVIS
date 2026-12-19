@@ -6,7 +6,8 @@ import { SERVER_VERSION } from "../version.js";
 const DB_TIMEOUT_MS = 2000;
 
 export function registerHealthRoute(app: FastifyInstance, probe: DatabaseProbe): void {
-  app.get("/health", async (_request, reply) => {
+  // The web app checks every 30 s; keep those out of the normal log.
+  app.get("/health", { logLevel: "warn" }, async (_request, reply) => {
     const started = performance.now();
     let body: HealthResponse;
     try {

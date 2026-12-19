@@ -1,11 +1,12 @@
-import { afterAll, describe, expect, it } from "vitest";
-import { createPrismaClient } from "../src/db/prisma.js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { resetDatabase, testDatabaseUrl, testPrisma } from "./helpers/db.js";
 
-// Runs only when a real database is configured (your PC with server/.env loaded, or CI).
-const url = process.env["DATABASE_URL"];
+describe.skipIf(!testDatabaseUrl())("database (integration)", () => {
+  const prisma = testDatabaseUrl() ? testPrisma() : undefined!;
 
-describe.skipIf(!url)("database (integration)", () => {
-  const prisma = createPrismaClient(url ?? "");
+  beforeAll(async () => {
+    await resetDatabase(prisma);
+  });
 
   afterAll(async () => {
     await prisma.$disconnect();
@@ -30,13 +31,11 @@ describe.skipIf(!url)("database (integration)", () => {
       include: { conversations: { include: { messages: { orderBy: { createdAt: "asc" } } } } },
     });
 
-    try {
-      const modes = user.conversations[0]?.messages.map((m) => m.inputMode).sort();
-      expect(modes).toEqual(["TEXT", "VOICE"]);
-    } finally {
-      // Cascade removes the conversation and its messages.
-      await prisma.user.delete({ where: { id: user.id } });
-    }
+    const modes = user.conversations[0]?.messages.map((m) => m.inputMode).sort();
+    expect(modes).toEqual(["TEXT", "VOICE"]);
+
+    // Cascade removes the conversation and its messages.
+    await prisma.user.delete({ where: { id: user.id } });
     expect(await prisma.message.count({ where: { content: "and by voice" } })).toBe(0);
   });
 });

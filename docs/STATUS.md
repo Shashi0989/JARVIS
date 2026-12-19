@@ -1,11 +1,30 @@
 # JARVIS status
 
-Last updated: 2026-12-17
+Last updated: 2026-12-17 (Milestone 1 written, not yet tested on the PC)
 
 Labels: **planned** (not written), **implemented** (written, not yet run on Shashi's PC),
 **tested** (ran on Shashi's PC). Nothing is tested until it has run on the PC.
 
-## Current milestone: M0, Foundations: DONE (2026-12-17), waiting to merge PR 1
+## Current milestone: M1, First conversation by text
+
+| Item | State | Notes |
+| --- | --- | --- |
+| Provider interface (`ApiAdapter`), neutral messages and errors | implemented | `server/src/providers/types.ts` |
+| Capability registry and role assignments in the database | implemented | Tables Provider, AiModel, RoleAssignment; `GET /api/ai/registry` |
+| Gemini adapter | implemented | `@google/genai` 3.11.1; key and model from `server/.env`; errors mapped to neutral codes |
+| Mock provider for tests | implemented | Echo, failure before output, failure mid-stream |
+| Automatic fallback to the next model | implemented | Only before the first token; reported to the UI |
+| `POST /api/chat` streaming over SSE, both messages saved | implemented | Stops generating if the client disconnects |
+| Conversation list and history endpoints | implemented | |
+| Minimal conversation screen | implemented | Streams replies, Stop button, New chat, reload keeps history, status dot |
+| Clear errors for bad key, quota, outage, no model | implemented | Shown under the reply; partial replies kept with the error |
+| Tests | implemented | 53 tests; adapter tests mock the Gemini API; chat tests run end to end on the mock provider |
+
+M1 is done when: from the Galaxy on the same network I send a message and watch the reply stream
+in; a reload shows the history; a bad key or Gemini outage shows a clear error, not a crash;
+adapter tests pass with the API mocked.
+
+## M0, Foundations: DONE (2026-12-17)
 
 | Item | State | Notes |
 | --- | --- | --- |
@@ -43,6 +62,7 @@ code works but does not count as tested here: unit tests, the database integrati
 
 ## Next
 
-1. Merge PR 1 into main, then on the PC: `git checkout main; git pull`.
-2. Start Milestone 1: provider interface, capability registry, Gemini adapter and mock provider,
-   streaming replies over SSE, minimal conversation screen. First phone test over home Wi-Fi.
+1. Add `GEMINI_API_KEY` and a confirmed `GEMINI_MODEL` to `server\.env`.
+2. `npm install`, `npm run db:deploy`, `npm test`, `npm run smoke`.
+3. Run `npm run dev:server` and `npm run dev:web`; chat from the PC, then from the Galaxy.
+4. Try a wrong key and check the error is clear.

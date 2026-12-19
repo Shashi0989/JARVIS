@@ -30,22 +30,45 @@ scripts/           PowerShell setup and smoke tests
 
 ```powershell
 npm install
-Copy-Item server\.env.example server\.env   # then edit server\.env: password, LAN IP
+Copy-Item server\.env.example server\.env   # then edit: database password, GEMINI_API_KEY, GEMINI_MODEL
 npm run db:deploy                             # apply committed migrations
 npm run smoke                                 # build, start, check /health
 ```
 
 ## Everyday commands
 
+Easiest: double-click `scripts\start-jarvis.cmd`. It opens the server and the web app in two windows and prints the address for the phone.
+
+Every command below runs from the repo folder (`cd "$env:USERPROFILE\dev\jarvis"` first).
+
 | Command | What it does |
 | --- | --- |
 | `npm run dev:server` | Start the API with reload on http://0.0.0.0:3000 |
-| `npm run dev:web` | Start the web app on http://0.0.0.0:5173 (open from phone at `http://<PC-LAN-IP>:5173`) |
-| `npm test` | Unit tests, plus the database test when `server\.env` exists |
+| `npm run dev:web` | Start the web app on http://0.0.0.0:5173 (open from phone at `http://<PC-LAN-IP>:5173`); it forwards `/api` to the server |
+| `npm test` | Unit tests, plus database tests (in a separate `jarvis_test` database) when `server\.env` exists |
 | `npm run typecheck` | Type-check every workspace |
 | `npm run build` | Build shared, server and web |
 | `npm run db:migrate` | Create a new migration after editing `server/prisma/schema.prisma` |
 | `npm run db:deploy` | Apply committed migrations |
 | `npm run smoke` | End-to-end smoke test |
+| `npm run ai -- list` | Show which AI model fills each role, in fallback order |
+| `npm run ai -- add CONVERSATION gemini <model>` | Add a model to a role as a fallback (checks it exists first) |
+| `npm run ai -- remove CONVERSATION <model>` | Remove a model from a role |
 
 Secrets live only in `server\.env`, which Git ignores. Never put keys in `apps/web`.
+
+## API (Milestone 1)
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /health` | Server and database status |
+| `POST /api/chat` | Send `{ content, conversationId?, inputMode? }`; the reply streams back as Server-Sent Events |
+| `GET /api/conversations` | Conversation list, newest first |
+| `GET /api/conversations/:id` | One conversation with its messages |
+| `GET /api/ai/registry` | Providers, models (capabilities, limits) and which model fills each role |
+
+## Adding an AI provider
+
+Add one file in `server/src/providers/` that implements `ApiAdapter` (`types.ts`), add one line to
+`adapterFactories` in `server/src/providers/index.ts`, then register the provider and its models in
+the database. No other file may import a provider SDK or name a provider.

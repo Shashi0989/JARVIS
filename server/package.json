@@ -13,10 +13,12 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:status": "prisma migrate status"
+    "db:status": "prisma migrate status",
+    "ai": "tsx src/cli/ai.ts"
   },
   "dependencies": {
     "@fastify/cors": "11.4.3",
+    "@google/genai": "3.11.1",
     "@jarvis/shared": "0.0.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
